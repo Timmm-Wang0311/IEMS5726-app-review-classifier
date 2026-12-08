@@ -6,6 +6,7 @@ import hashlib
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
+import sys
 from tempfile import mkdtemp
 
 import joblib
@@ -20,6 +21,7 @@ from train_lstm import ReviewLSTM, encode_review, pad_reviews
 MODEL_NAMES = {
     "tfidf_logistic_regression": "TF-IDF + Logistic Regression",
     "lstm": "LSTM",
+    "minilm": "MiniLM + Logistic Regression",
 }
 
 
@@ -46,14 +48,14 @@ def predict_lstm(checkpoint: dict, reviews: list[str]) -> list[str]:
 
 
 def plot_confusion_matrices(results: dict, labels: list[str], size: int, path: Path) -> None:
-    figure = Figure(figsize=(12, 5.6), facecolor="white")
+    figure = Figure(figsize=(5 * len(results) + 2, 5.6), facecolor="white")
     figure.set_layout_engine("constrained", h_pad=0.10, w_pad=0.12)
-    axes = figure.subplots(1, 2, sharex=True, sharey=True)
+    axes = figure.subplots(1, len(results), sharex=True, sharey=True)
     label_ticks = range(len(labels))
     x_labels = [label.replace("_", "\n").capitalize() for label in labels]
     y_labels = [label.replace("_", " ").capitalize() for label in labels]
-    for axis, (key, name) in zip(axes, MODEL_NAMES.items(), strict=True):
-        result = results[key]
+    for axis, (key, result) in zip(axes, results.items(), strict=True):
+        name = MODEL_NAMES[key]
         counts = result["confusion_matrix"]
         shares = []
         for row in counts:
@@ -95,6 +97,7 @@ def main() -> None:
     parser.add_argument("--test-data", type=Path, default=DEFAULT_DATA_DIR / "test.csv")
     parser.add_argument("--baseline-model", type=Path, default=BASELINE_DIR / "model.joblib")
     parser.add_argument("--lstm-model", type=Path, required=True)
+    parser.add_argument("--minilm-model", type=Path, help="Directory produced by train_minilm.")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts" / "evaluation")
     args = parser.parse_args()
     torch.set_num_threads(2)
@@ -121,20 +124,40 @@ def main() -> None:
 
     baseline_predictions = baseline.predict(reviews).tolist()
     lstm_predictions = predict_lstm(checkpoint, reviews)
+    prediction_columns = {
+        "baseline_prediction": baseline_predictions,
+        "lstm_prediction": lstm_predictions,
+    }
     results = {
         "tfidf_logistic_regression": evaluate(actual, baseline_predictions, labels),
         "lstm": evaluate(actual, lstm_predictions, labels),
     }
+    checksums = {
+        "test_csv": hashlib.sha256(test_bytes).hexdigest(),
+        "baseline_checkpoint": hashlib.sha256(baseline_bytes).hexdigest(),
+        "lstm_checkpoint": hashlib.sha256(lstm_bytes).hexdigest(),
+    }
+    if args.minilm_model is not None:
+        # Keep the direct script entry point and avoid loading ONNX for two-model comparisons.
+        sys.path.insert(0, str(ROOT))
+        from application.minilm import MiniLMClassifier
+
+        minilm = MiniLMClassifier(args.minilm_model)
+        if set(minilm.classes_) != set(labels):
+            raise ValueError("The MiniLM checkpoint must predict the same classes.")
+        minilm_predictions = minilm.predict(reviews).tolist()
+        results["minilm"] = evaluate(actual, minilm_predictions, labels)
+        prediction_columns["minilm_prediction"] = minilm_predictions
+        for name in ("classifier.joblib", "model.onnx", "tokenizer.json"):
+            with (args.minilm_model / name).open("rb") as source:
+                checksums[f"minilm/{name}"] = hashlib.file_digest(source, "sha256").hexdigest()
+
     metrics = {
         "split": "test",
         "test_rows": len(rows),
         "labels": labels,
         "lstm_epoch": checkpoint["validation"]["best_epoch"],
-        "sha256": {
-            "test_csv": hashlib.sha256(test_bytes).hexdigest(),
-            "baseline_checkpoint": hashlib.sha256(baseline_bytes).hexdigest(),
-            "lstm_checkpoint": hashlib.sha256(lstm_bytes).hexdigest(),
-        },
+        "sha256": checksums,
         "models": results,
     }
 
@@ -143,13 +166,12 @@ def main() -> None:
     plot_confusion_matrices(results, labels, len(rows), run_dir / "test_confusion_matrices.png")
     with (run_dir / "test_predictions.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(("review_id", "true_label", "baseline_prediction", "lstm_prediction"))
+        writer.writerow(("review_id", "true_label", *prediction_columns))
         writer.writerows(
             zip(
                 (row["review_id"] for row in rows),
                 actual,
-                baseline_predictions,
-                lstm_predictions,
+                *prediction_columns.values(),
                 strict=True,
             )
         )
@@ -158,9 +180,8 @@ def main() -> None:
     )
 
     print(f"Test reviews: {len(rows)}")
-    for key, name in MODEL_NAMES.items():
-        result = results[key]
-        print(f"{name}: accuracy={result['accuracy']:.4f}, macro_f1={result['macro_f1']:.4f}")
+    for key, result in results.items():
+        print(f"{MODEL_NAMES[key]}: accuracy={result['accuracy']:.4f}, macro_f1={result['macro_f1']:.4f}")
     print(f"Artifacts: {run_dir}")
 
 
