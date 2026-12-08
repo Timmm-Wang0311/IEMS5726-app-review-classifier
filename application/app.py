@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import csv
 from io import StringIO
+import logging
 import os
 from pathlib import Path
 import unicodedata
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 
 APP_DIR = Path(__file__).resolve().parent
 DEFAULT_MODEL = APP_DIR.parent / "artifacts" / "baseline" / "model.joblib"
+DEFAULT_MINILM_MODEL = APP_DIR.parent / "artifacts" / "minilm"
 MAX_REVIEW_LENGTH = 10_000
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_CSV_ROWS = 5_000
@@ -24,15 +26,27 @@ REVIEW_LABELS = {"bug_report", "feature_request", "user_experience", "rating"}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    model_path = Path(os.environ.get("REVIEW_CLASSIFIER_MODEL", DEFAULT_MODEL))
-    if not model_path.is_file():
+    configured_model = os.environ.get("REVIEW_CLASSIFIER_MODEL")
+    if configured_model is not None:
+        model_path = Path(configured_model)
+    else:
+        model_path = DEFAULT_MINILM_MODEL if DEFAULT_MINILM_MODEL.is_dir() else DEFAULT_MODEL
+
+    if model_path.is_dir():
+        from application.minilm import MiniLMClassifier
+
+        classifier = MiniLMClassifier(model_path)
+    elif model_path.is_file():
+        classifier = joblib.load(model_path)
+    else:
         raise RuntimeError(
-            f"Model checkpoint missing at {model_path}. Run source_code/train_baseline.py first."
+            f"Model checkpoint missing at {model_path}. Extract the model archive or run "
+            "source_code/train_baseline.py, then check REVIEW_CLASSIFIER_MODEL."
         )
-    classifier = joblib.load(model_path)
     if set(getattr(classifier, "classes_", ())) != REVIEW_LABELS:
         raise RuntimeError("The checkpoint must predict the four project labels.")
     app.state.classifier = classifier
+    logging.getLogger("uvicorn.error").info("Loaded classifier from %s", model_path)
     yield
 
 
