@@ -1,6 +1,18 @@
 # App Review Classifier
 
-IEMS5726 course project. The application will help mobile app teams find bug reports and feature requests in a batch of store reviews. The planned comparison uses TF-IDF with logistic regression and a small PyTorch LSTM on the same test split.
+IEMS5726 course project for finding bug reports and feature requests in app store reviews. The project compares TF-IDF with logistic regression and a small PyTorch LSTM on the same test split.
+
+## Run the demo
+
+Install the dependencies, prepare the dataset, and run the baseline training command below to produce the model checkpoint. Start the demo from the repository root.
+
+```bash
+python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
+```
+
+The app loads `artifacts/baseline/model.joblib`. Set `REVIEW_CLASSIFIER_MODEL` to use a checkpoint stored elsewhere. [Open the local demo](http://127.0.0.1:8000)
+
+Paste a single English review, or upload a UTF-8 CSV with a column named `review` and filter predictions by category. Extra columns are ignored. The app marks empty review rows and includes sample inputs for both modes.
 
 ## Prepare the dataset
 
