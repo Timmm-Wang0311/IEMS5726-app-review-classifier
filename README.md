@@ -36,6 +36,34 @@ The published workbook contains 3,691 rows. Cleaning removes 2 blank rows, 150 r
 | `rating` | 1,377 | 295 | 295 |
 | **Total** | **1,969** | **421** | **421** |
 
+## Train the text classification baseline
+
+```bash
+python3 source_code/train_baseline.py
+```
+
+The script fits TF-IDF and class-weighted logistic regression on `train.csv`. It compares validation predictions alongside a majority-class predictor and saves the fitted pipeline and metrics in `artifacts/baseline/`. The metrics include accuracy, Macro-F1, per-class precision and recall, and confusion matrices. Matrix rows are true labels and columns are predicted labels in the recorded label order.
+
+## Train the LSTM
+
+```bash
+python3 source_code/train_lstm.py
+```
+
+The PyTorch model uses a word embedding, one LSTM layer, and a linear classifier. The vocabulary and class weights come from `train.csv`. Each review is capped at 96 tokens. The classifier reads the LSTM output at the last real token, so padding does not affect the selected representation.
+
+Training runs on CPU with seed `5726` for up to 20 epochs. It evaluates the same `validation.csv` as the baseline and stops after five consecutive epochs without an improvement in validation Macro-F1. Each run has its own directory under `artifacts/lstm/` with `model.pt` for the best checkpoint and its vocabulary, `training_history.csv` for per-epoch metrics, and `validation_metrics.json` for the selected checkpoint's scores and confusion matrix.
+
+## Compare the trained models on the test split
+
+```bash
+python3 source_code/evaluate_models.py --lstm-model artifacts/lstm/run-xxxxxx/model.pt
+```
+
+Replace the example LSTM path with the saved checkpoint from the selected training run. The evaluator loads both saved classifiers and uses `test.csv` for the final comparison. It writes the metrics and input hashes, a predictions CSV keyed by review ID, and a side-by-side confusion matrix under `artifacts/evaluation/`. Each matrix uses true labels as rows and predicted labels as columns. Counts and percentages within each true class appear in the cells.
+
+The demo default is TF-IDF with logistic regression, selected using validation Macro-F1.
+
 ## Data attribution
 
 Assem Al-hawari (2019), *A dataset of Mobile application reviews for classifying reviews into software Engineering's maintenance tasks using data mining techniques*, version 2. We use the Maalej workbook from this release. The publisher lists the dataset under CC BY 4.0. [Mendeley Data](https://doi.org/10.17632/5fk732vkwr.2)
