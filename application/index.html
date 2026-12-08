@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f1f8">
+  <title>App Review Classifier</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f0f1f8;
+      --surface: #fff;
+      --ink: #202247;
+      --muted: #575d78;
+      --line: #d5d8e8;
+      --accent: #4835b4;
+      --accent-soft: #ece9ff;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--page);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, textarea, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .6; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #7059df;
+      outline-offset: 3px;
+    }
+
+    main {
+      width: min(1080px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: clamp(32px, 7vw, 86px) 0 52px;
+    }
+
+    .intro { max-width: 720px; margin-bottom: 34px; }
+    h1, h2, p { margin: 0; }
+    h1 {
+      font-size: clamp(36px, 6vw, 62px);
+      font-weight: 720;
+      line-height: 1.07;
+      letter-spacing: -.055em;
+    }
+    .intro p { color: var(--muted); margin-top: 13px; font-size: clamp(16px, 2vw, 19px); }
+    h2 { font-size: 19px; font-weight: 700; letter-spacing: -.013em; }
+
+    .modes {
+      display: flex;
+      gap: 6px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 5px;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #e8e9f4;
+    }
+
+    .modes button {
+      padding: 9px 17px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .modes button[aria-pressed="true"] { background: var(--surface); color: var(--accent); }
+
+    .single-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
+    .form-card, .batch-results {
+      min-width: 0;
+      padding: clamp(18px, 3vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    label { font-weight: 650; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 174px;
+      padding: 14px;
+      margin-top: 8px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fafafe;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    textarea::placeholder { color: #666b86; }
+
+    .examples, .actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .examples { color: var(--muted); font-size: 14px; }
+    .actions { margin-top: 20px; }
+    .primary, .secondary, .example {
+      border-radius: 7px;
+      padding: 10px 15px;
+      font-weight: 650;
+    }
+    .primary { border: 1px solid var(--accent); color: white; background: var(--accent); }
+    .primary:hover:not(:disabled) { background: #3b2999; }
+    .secondary { border: 1px solid var(--line); color: var(--accent); background: #fff; }
+    .secondary:hover:not(:disabled), .example:hover { background: var(--accent-soft); }
+    .example { padding: 5px 9px; border: 1px solid var(--line); background: #fafafe; color: var(--accent); }
+    .help, .error { margin-top: 7px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .error { margin-top: 14px; color: #9a253a; }
+
+    .prediction {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: clamp(20px, 3vw, 32px);
+      border-radius: 16px;
+      background: #222343;
+      color: #fff;
+    }
+    .prediction h2 { color: #dddafb; }
+    .prediction-content { display: grid; align-content: center; padding: 24px 0; flex: 1; gap: 8px; }
+    .prediction-label {
+      font-size: clamp(26px, 4.1vw, 42px);
+      font-weight: 690;
+      line-height: 1.1;
+      letter-spacing: -.039em;
+    }
+    .prediction-detail { max-width: 34ch; color: #dadbef; line-height: 1.5; }
+    .category-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 15px;
+      padding: 14px 0 0;
+      border-top: 1px solid #595b85;
+      margin: 0;
+      list-style: none;
+      color: #eeeefe;
+      font-size: 13px;
+    }
+    .category-legend li::before, .category::before {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--category-color, #6b6e84);
+      content: "";
+    }
+    [data-category="bug_report"] { --category-color: #d05371; }
+    [data-category="feature_request"] { --category-color: #8b72ea; }
+    [data-category="user_experience"] { --category-color: #33998c; }
+    [data-category="rating"] { --category-color: #be8a35; }
+
+    input[type="file"] { display: block; width: 100%; margin-top: 12px; color: var(--muted); }
+    input[type="file"]::file-selector-button {
+      padding: 8px 11px;
+      margin-right: 9px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fafafe;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .batch-results { margin-top: 16px; }
+    .batch-header, .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    select {
+      max-width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fafafe;
+      color: var(--ink);
+    }
+    .table-wrap { margin-top: 12px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; line-height: 1.45; }
+    th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th:first-child, td:first-child { width: 4rem; }
+    th:last-child, td:last-child { width: 11rem; }
+    td { overflow-wrap: anywhere; }
+    th { background: #f7f7fd; font-size: 14px; }
+    .category { font-weight: 600; font-size: 14px; }
+    .pagination { margin-top: 16px; justify-content: flex-end; }
+
+    @media (max-width: 680px) {
+      main { width: calc(100% - 32px); }
+      .intro { margin-bottom: 24px; }
+      .single-grid { grid-template-columns: 1fr; }
+      .prediction { min-height: 235px; }
+      th:first-child, td:first-child { width: 2.5rem; }
+      th:last-child, td:last-child { width: 7rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>App Review Classifier</h1>
+      <p>Find bug reports, feature requests, and other feedback in app store reviews.</p>
+    </header>
+
+    <nav class="modes" aria-label="Classification mode">
+      <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
+      <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
+    </nav>
+
+    <section id="single" class="single-grid" aria-label="Single review">
+      <form id="single-form" class="form-card">
+        <label for="review">Review text</label>
+        <textarea id="review" name="review" required maxlength="10000" placeholder="Paste an English app store review."></textarea>
+        <div class="examples">
+          <span>Try an example</span>
+          <button class="example" data-example="0" type="button">App crash</button>
+          <button class="example" data-example="1" type="button">Dark mode</button>
+        </div>
+        <div class="actions">
+          <button id="single-submit" class="primary" type="submit">Classify review</button>
+        </div>
+        <p id="single-error" class="error" role="alert" hidden></p>
+      </form>
+
+      <aside class="prediction" aria-labelledby="prediction-heading">
+        <h2 id="prediction-heading">Predicted category</h2>
+        <div class="prediction-content" aria-live="polite" aria-atomic="true">
+          <p id="prediction-label" class="prediction-label">Ready for a review</p>
+          <p id="prediction-detail" class="prediction-detail">Enter a review or try an example to see the result.</p>
+        </div>
+        <ul class="category-legend" aria-label="Model categories">
+          <li data-category="bug_report">Bug report</li>
+          <li data-category="feature_request">Feature request</li>
+          <li data-category="user_experience">User experience</li>
+          <li data-category="rating">Rating</li>
+        </ul>
+      </aside>
+    </section>
+
+    <section id="batch" aria-label="CSV batch" hidden>
+      <form id="batch-form" class="form-card">
+        <label for="csv-file">Review CSV</label>
+        <p id="csv-help" class="help">Use a column named <strong>review</strong>. Upload up to 5,000 rows or 5 MB.</p>
+        <input id="csv-file" name="file" type="file" accept=".csv,text/csv" aria-describedby="csv-help" required>
+        <div class="actions">
+          <button id="batch-submit" class="primary" type="submit">Classify CSV</button>
+          <button id="batch-sample" class="secondary" type="button">Try sample CSV</button>
+        </div>
+        <p id="batch-error" class="error" role="alert" hidden></p>
+      </form>
+
+      <section id="batch-results" class="batch-results" aria-labelledby="batch-heading" hidden>
+        <div class="batch-header">
+          <div>
+            <h2 id="batch-heading">Batch results</h2>
+            <p id="batch-summary" class="help" aria-live="polite"></p>
+          </div>
+          <div class="filter">
+            <label for="category-filter">Category</label>
+            <select id="category-filter"></select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Row</th><th scope="col">Review</th><th scope="col">Prediction</th></tr>
+            </thead>
+            <tbody id="batch-rows"></tbody>
+          </table>
+        </div>
+        <div id="pagination" class="pagination" aria-label="Batch pages" hidden>
+          <button id="page-prev" class="secondary" type="button">Previous</button>
+          <button id="page-next" class="secondary" type="button">Next</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const examples = [
+      "The app crashes every time I try to pay.",
+      "Please add a dark mode option.",
+      "I love this app. Five stars!",
+      "The app freezes and closes whenever I open it.",
+    ];
+    const categories = {
+      bug_report: ["Bug report", "The review describes something that fails or behaves unexpectedly."],
+      feature_request: ["Feature request", "The review asks for a new feature or a change."],
+      user_experience: ["User experience", "The review describes an experience using the app."],
+      rating: ["Rating", "The review gives an overall opinion or rating."],
+      empty: ["Empty review", "The row has no review text."],
+    };
+    const pageSize = 25;
+    const modes = document.querySelectorAll(".modes button");
+    const reviewInput = document.getElementById("review");
+    const predictionLabel = document.getElementById("prediction-label");
+    const predictionDetail = document.getElementById("prediction-detail");
+    const singleSubmit = document.getElementById("single-submit");
+    const singleError = document.getElementById("single-error");
+    const fileInput = document.getElementById("csv-file");
+    const batchSubmit = document.getElementById("batch-submit");
+    const batchSample = document.getElementById("batch-sample");
+    const batchError = document.getElementById("batch-error");
+    const batchResults = document.getElementById("batch-results");
+    const batchSummary = document.getElementById("batch-summary");
+    const filter = document.getElementById("category-filter");
+    const tableBody = document.getElementById("batch-rows");
+    const pagination = document.getElementById("pagination");
+    const prevPage = document.getElementById("page-prev");
+    const nextPage = document.getElementById("page-next");
+    let batchRows = [];
+    let batchFileName = "";
+    let page = 0;
+
+    for (const button of modes) {
+      button.addEventListener("click", () => {
+        for (const mode of modes) {
+          const active = mode === button;
+          mode.setAttribute("aria-pressed", String(active));
+          document.getElementById(mode.dataset.mode).hidden = !active;
+        }
+      });
+    }
+
+    for (const button of document.querySelectorAll("[data-example]")) {
+      button.addEventListener("click", () => {
+        reviewInput.value = examples[Number(button.dataset.example)];
+        resetPrediction();
+        reviewInput.focus();
+      });
+    }
+
+    function showError(element, message) {
+      element.textContent = message;
+      element.hidden = !message;
+    }
+
+    function resetPrediction() {
+      showError(singleError, "");
+      predictionLabel.textContent = "Ready for a review";
+      predictionDetail.textContent = "Enter a review or try an example to see the result.";
+    }
+    reviewInput.addEventListener("input", () => {
+      if (predictionLabel.textContent !== "Ready for a review" || !singleError.hidden) {
+        resetPrediction();
+      }
+    });
+
+    async function requestPrediction(url, options) {
+      const response = await fetch(url, {method: "POST", ...options}).catch(() => {
+        throw new Error("The classifier is unavailable. Try again.");
+      });
+      const result = await response.json().catch(() => null);
+      if (result === null) {
+        throw new Error("The classifier could not return a result. Try again.");
+      }
+      if (!response.ok) {
+        const message = typeof result.detail === "string" ? result.detail : "Check the input and try again.";
+        throw new Error(message);
+      }
+      return result;
+    }
+
+    document.getElementById("single-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const review = reviewInput.value;
+      showError(singleError, "");
+      singleSubmit.disabled = true;
+      singleSubmit.textContent = "Classifying…";
+      try {
+        const result = await requestPrediction("/api/predict", {
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({review}),
+        });
+        if (reviewInput.value !== review) return;
+        const [label, detail] = categories[result.label];
+        predictionLabel.textContent = label;
+        predictionDetail.textContent = detail;
+      } catch (error) {
+        if (reviewInput.value === review) showError(singleError, error.message);
+      } finally {
+        singleSubmit.disabled = false;
+        singleSubmit.textContent = "Classify review";
+      }
+    });
+
+    function renderBatch() {
+      const selected = filter.value;
+      const matching = batchRows.filter((row) => !selected || (row.label || "empty") === selected);
+      const start = page * pageSize;
+      const shown = matching.slice(start, start + pageSize);
+      const output = document.createDocumentFragment();
+      for (const row of shown) {
+        const line = document.createElement("tr");
+        const numberCell = line.insertCell();
+        numberCell.textContent = row.row;
+        const reviewCell = line.insertCell();
+        reviewCell.textContent = row.review;
+        const categoryCell = line.insertCell();
+        categoryCell.dataset.category = row.label || "empty";
+        categoryCell.className = "category";
+        categoryCell.textContent = categories[row.label || "empty"][0];
+        output.append(line);
+      }
+      if (!shown.length) {
+        const message = document.createElement("tr");
+        const cell = message.insertCell();
+        cell.colSpan = 3;
+        cell.textContent = "No reviews match this category.";
+        output.append(message);
+      }
+      tableBody.replaceChildren(output);
+      const range = shown.length ? (start + 1) + "–" + (start + shown.length) : "0";
+      batchSummary.textContent = batchFileName + " · Showing " + range + " of " + matching.length;
+      pagination.hidden = matching.length <= pageSize;
+      prevPage.disabled = page === 0;
+      nextPage.disabled = start + pageSize >= matching.length;
+    }
+
+    async function classifyBatch(file) {
+      showError(batchError, "");
+      batchSubmit.disabled = true;
+      batchSample.disabled = true;
+      batchSubmit.textContent = "Classifying…";
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        batchRows = await requestPrediction("/api/predict-batch", {body: form});
+        batchFileName = file.name;
+        filter.replaceChildren(new Option("All categories", ""));
+        for (const [key, category] of Object.entries(categories)) {
+          if (key !== "empty" || batchRows.some((row) => row.label === null)) {
+            filter.add(new Option(category[0], key));
+          }
+        }
+        page = 0;
+        batchResults.hidden = false;
+        renderBatch();
+      } catch (error) {
+        showError(batchError, error.message);
+      } finally {
+        batchSubmit.disabled = false;
+        batchSample.disabled = false;
+        batchSubmit.textContent = "Classify CSV";
+      }
+    }
+
+    document.getElementById("batch-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      classifyBatch(fileInput.files[0]);
+    });
+    batchSample.addEventListener("click", () => {
+      const sample = new File(["review\n" + examples.join("\n")], "sample-reviews.csv", {type: "text/csv"});
+      classifyBatch(sample);
+    });
+    filter.addEventListener("change", () => { page = 0; renderBatch(); });
+    prevPage.addEventListener("click", () => { page -= 1; renderBatch(); });
+    nextPage.addEventListener("click", () => { page += 1; renderBatch(); });
+  </script>
+</body>
+</html>
