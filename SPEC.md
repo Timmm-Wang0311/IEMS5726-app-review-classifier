@@ -2,7 +2,7 @@
 
 ## 项目目标
 
-给 App 开发团队一个分类入口，从英文商店评论中筛出值得跟进的 Bug 和功能请求。每条非空评论输出一个预测类别，供开发人员逐条查看和筛选。本文描述目前可供组内评审的版本。 [GitHub 开发分支](https://github.com/Timmm-Wang0311/IEMS5726-app-review-classifier/tree/wtc/lstm-training)
+给 App 开发团队一个分类入口，从英文商店评论中筛出值得跟进的 Bug 和功能请求。每条非空评论输出一个预测类别，供开发人员逐条查看和筛选。
 
 | 类别 | 含义 |
 | --- | --- |
@@ -22,7 +22,9 @@
 ```mermaid
 flowchart LR
     UI["浏览器"] -->|评论或 CSV| API["FastAPI"]
-    Weights["TF-IDF + Logistic Regression 权重"] -->|启动时加载| API
+    API -->|规范化评论| Encoder["MiniLM 句向量"]
+    Encoder --> Classifier["逻辑回归"]
+    Classifier -->|预测类别| API
     API -->|类别或批量结果| UI
 ```
 
@@ -37,19 +39,23 @@ flowchart LR
 ## 数据和模型
 
 - 清洗后的 Maalej 数据有 2,811 条去重评论。固定切分为 1,969 条训练、421 条验证和 421 条测试，随机种子为 `5726`。词表和模型用训练集拟合，验证集用于模型选择，测试集用于最终比较。 [Maalej 数据集](https://doi.org/10.17632/5fk732vkwr.2)
-- 网页默认使用按验证集 Macro-F1 选定的 **TF-IDF + Logistic Regression**。LSTM 参与模型对比。
+- MiniLM 的编码器采用预训练权重。训练时冻结编码器，用其 384 维句向量拟合带类别权重的逻辑回归，并按验证集 Macro-F1 选定 `C=0.3`。验证集 Macro-F1 为 `0.6094`。 [训练说明](README.md#train-the-minilm-classifier)
+- 网页使用 MiniLM。TF-IDF 和从零训练的单层 LSTM 保留用于对比。下表使用相同的 421 条测试评论。
 
 | 模型 | 测试准确率 | 测试 Macro-F1 | Bug 召回率 | 功能请求召回率 |
 | --- | ---: | ---: | ---: | ---: |
 | TF-IDF + Logistic Regression | 73.63% | 0.5764 | 55.10% | 40.00% |
 | LSTM | 66.75% | 0.5126 | 32.65% | 56.67% |
+| MiniLM + Logistic Regression | 73.87% | 0.5907 | 67.35% | 40.00% |
+
+和 TF-IDF 相比，MiniLM 在 49 条 Bug 评论中多找回 6 条。两个模型都找回了 30 条功能请求中的 12 条，MiniLM 把更多其他评论判成了功能请求，该类别的精确率由 41.38% 降到 35.29%。
 
 ## 本地运行
 
-使用 Python 3.11，在项目根目录解压权重包。确认基线权重位于 `artifacts/baseline/model.joblib`。 [下载模型权重](https://drive.google.com/file/d/1H6Nyooy1Ujt-rc7Lp8AdKc61REpUWNnC/view)
+使用 Python 3.11，在项目根目录解压包含三个模型的权重包。默认加载 `artifacts/minilm` 下的编码器、分词器和分类头。 [部署说明](application/README.md)
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r application/requirements.txt
 python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 ```
 

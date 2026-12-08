@@ -1,8 +1,4 @@
+-r application/requirements.txt
 openpyxl==3.1.5
-scikit-learn==1.9.1
-joblib==1.6.0
 torch==2.10.0
 matplotlib==3.11.2
-fastapi==0.165.2
-uvicorn==0.56.0
-python-multipart==0.0.34

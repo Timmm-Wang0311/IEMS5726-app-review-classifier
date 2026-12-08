@@ -1,18 +1,21 @@
 # App Review Classifier
 
-IEMS5726 course project for finding bug reports and feature requests in app store reviews. The project compares TF-IDF with logistic regression and a small PyTorch LSTM on the same test split.
+IEMS5726 course project for finding bug reports and feature requests in app store reviews. The project compares TF-IDF with logistic regression, a small PyTorch LSTM trained from scratch, and frozen MiniLM embeddings with logistic regression on the same test split.
 
 ## Run the demo
 
-Install the dependencies, prepare the dataset, and run the baseline training command below to produce the model checkpoint. Start the demo from the repository root.
+Extract the model archive into the project root, or train a model using the commands below. Start the demo from the repository root.
 
 ```bash
+python3 -m pip install -r application/requirements.txt
 python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 ```
 
-The app loads `artifacts/baseline/model.joblib`. Set `REVIEW_CLASSIFIER_MODEL` to use a checkpoint stored elsewhere. [Open the local demo](http://127.0.0.1:8000)
+The app loads MiniLM from `artifacts/minilm` when that directory is present. A baseline-only checkout loads `artifacts/baseline/model.joblib`. Set `REVIEW_CLASSIFIER_MODEL` to choose a model bundle directory or a baseline checkpoint file. [Open the local demo](http://127.0.0.1:8000)
 
 Paste a single English review, or upload a UTF-8 CSV with a column named `review` and filter predictions by category. Extra columns are ignored. The app marks empty review rows and includes sample inputs for both modes.
+
+The application also has a runtime-only dependency file and a container configuration. [Deployment instructions](application/README.md)
 
 ## Prepare the dataset
 
@@ -66,15 +69,37 @@ The PyTorch model uses a word embedding, one LSTM layer, and a linear classifier
 
 Training runs on CPU with seed `5726` for up to 20 epochs. It evaluates the same `validation.csv` as the baseline and stops after five consecutive epochs without an improvement in validation Macro-F1. Each run has its own directory under `artifacts/lstm/` with `model.pt` for the best checkpoint and its vocabulary, `training_history.csv` for per-epoch metrics, and `validation_metrics.json` for the selected checkpoint's scores and confusion matrix.
 
+## Train the MiniLM classifier
+
+```bash
+python3 -m source_code.train_minilm
+```
+
+The script downloads and verifies a pinned ONNX export and tokenizer for `sentence-transformers/all-MiniLM-L6-v2`. To reuse the files from an extracted weight bundle, pass `--encoder-dir artifacts/minilm`. The encoder produces 384-dimensional embeddings with attention-mask mean pooling and L2 normalization. It stays frozen while the class-weighted logistic regression head trains on `train.csv`. The script selects `C` from `0.3`, `1`, `3`, and `10` using validation Macro-F1. [Upstream model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41)
+
+Each run writes the three runtime files and `validation_metrics.json` to `artifacts/minilm-training/run-*`. Pass the printed run directory as `REVIEW_CLASSIFIER_MODEL` to try it locally.
+
 ## Compare the trained models on the test split
 
 ```bash
-python3 source_code/evaluate_models.py --lstm-model artifacts/lstm/run-xxxxxx/model.pt
+python3 source_code/evaluate_models.py \
+  --lstm-model artifacts/lstm/run-xxxxxx/model.pt \
+  --minilm-model artifacts/minilm-training/run-xxxxxx
 ```
 
-Replace the example LSTM path with the saved checkpoint from the selected training run. The evaluator loads both saved classifiers and uses `test.csv` for the final comparison. It writes the metrics and input hashes, a predictions CSV keyed by review ID, and a side-by-side confusion matrix under `artifacts/evaluation/`. Each matrix uses true labels as rows and predicted labels as columns. Counts and percentages within each true class appear in the cells.
+Use the saved checkpoint paths from training or `artifacts/lstm/model.pt` and `artifacts/minilm` from the extracted weights archive. The evaluator writes test metrics and input hashes, a predictions CSV keyed by review ID, and side-by-side confusion matrices to `artifacts/evaluation/`. Each matrix uses true labels as rows and predicted labels as columns. Counts and percentages within each true class appear in the cells.
 
-The demo default is TF-IDF with logistic regression, selected using validation Macro-F1.
+MiniLM has the highest test Macro-F1 and bug report recall on the fixed split. [Full test comparison](SPEC.md#数据和模型)
+
+## Build the course archives
+
+```bash
+python3 source_code/build_delivery.py \
+  --lstm-model artifacts/lstm/run-xxxxxx/model.pt \
+  --minilm-model artifacts/minilm-training/run-xxxxxx
+```
+
+The command creates source and model ZIP files under `artifacts/delivery/`. After hosting the model archive, pass its tested download link with `--weights-url` to include that link in `application/MODELS.md` inside the source ZIP. The MiniLM encoder and tokenizer are distributed under Apache 2.0, with the license included in the model archive. [Apache License 2.0](source_code/licenses/MiniLM-Apache-2.0.txt)
 
 ## Data attribution
 
