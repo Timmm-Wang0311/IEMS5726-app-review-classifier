@@ -61,6 +61,8 @@ class ClassifiedRow(BaseModel):
     row: int
     review: str
     label: str | None = None
+    app: str | None = None
+    source_url: str | None = None
 
 
 def normalize_review(text: str) -> str:
@@ -88,7 +90,12 @@ def read_csv_rows(raw: bytes) -> list[ClassifiedRow]:
             review = normalize_review(row["review"])
             if len(review) > MAX_REVIEW_LENGTH:
                 raise HTTPException(422, f"Review row {index} exceeds 10,000 characters.")
-            rows.append(ClassifiedRow(row=index, review=review))
+            classified = ClassifiedRow(row=index, review=review, label=None)
+            if app_name := row.get("app", "").strip():
+                classified.app = app_name
+            if source_url := row.get("source_url", "").strip():
+                classified.source_url = source_url
+            rows.append(classified)
     except csv.Error as error:
         raise HTTPException(422, "The CSV could not be read. Check the delimiters and quotes.") from error
 
@@ -113,7 +120,7 @@ def predict(data: ReviewInput, request: Request) -> dict[str, str]:
     return {"label": str(label)}
 
 
-@app.post("/api/predict-batch")
+@app.post("/api/predict-batch", response_model_exclude_unset=True)
 def predict_batch(file: UploadFile, request: Request) -> list[ClassifiedRow]:
     rows = read_csv_rows(file.file.read(MAX_CSV_BYTES + 1))
     non_empty = [row for row in rows if row.review]

@@ -3,19 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f0f1f8">
+  <meta name="theme-color" content="#eef4f1">
   <title>App Review Classifier</title>
   <style>
     :root {
       color-scheme: light;
-      --page: #f0f1f8;
+      --page: #eef4f1;
       --surface: #fff;
-      --ink: #202247;
-      --muted: #575d78;
-      --line: #d5d8e8;
-      --accent: #4835b4;
-      --accent-soft: #ece9ff;
-      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      --surface-soft: #f7faf8;
+      --ink: #19302d;
+      --muted: #536762;
+      --line: #d9e4df;
+      --accent: #17624e;
+      --accent-soft: #e8f3ed;
+      --preview: #143830;
+      --preview-muted: #b9d5ca;
+      --panel-padding: clamp(20px, 3vw, 34px);
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
       color: var(--ink);
       background: var(--page);
     }
@@ -26,150 +30,223 @@
     button, textarea, input, select { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: default; opacity: .6; }
-    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
-      outline: 3px solid #7059df;
+    :focus-visible {
+      outline: 2px solid #24876d;
       outline-offset: 3px;
     }
 
     main {
-      width: min(1080px, calc(100% - 64px));
+      width: min(1100px, calc(100% - 64px));
       margin: 0 auto;
-      padding: clamp(32px, 7vw, 86px) 0 52px;
+      padding: clamp(32px, 5vw, 60px) 0 48px;
     }
 
-    .intro { max-width: 720px; margin-bottom: 34px; }
+    .intro { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 26px; }
+    .app-mark {
+      display: grid;
+      place-items: center;
+      flex: 0 0 46px;
+      height: 46px;
+      border-radius: 12px;
+      margin-top: 4px;
+      background: var(--accent);
+      color: white;
+    }
+    .app-mark span {
+      position: relative;
+      width: 23px;
+      height: 18px;
+      border: 1.5px solid currentColor;
+      border-radius: 4px;
+      margin-bottom: 3px;
+    }
+    .app-mark span::before {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 11px;
+      height: 1.5px;
+      background: currentColor;
+      box-shadow: 0 4px currentColor;
+      content: "";
+    }
+    .app-mark span::after {
+      position: absolute;
+      bottom: -4px;
+      left: 4px;
+      width: 6px;
+      height: 6px;
+      border-bottom: 1.5px solid currentColor;
+      border-left: 1.5px solid currentColor;
+      background: var(--accent);
+      transform: skewY(-30deg);
+      content: "";
+    }
     h1, h2, p { margin: 0; }
     h1 {
-      font-size: clamp(36px, 6vw, 62px);
-      font-weight: 720;
-      line-height: 1.07;
-      letter-spacing: -.055em;
+      font-size: clamp(29px, 4.8vw, 49px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -.048em;
     }
-    .intro p { color: var(--muted); margin-top: 13px; font-size: clamp(16px, 2vw, 19px); }
-    h2 { font-size: 19px; font-weight: 700; letter-spacing: -.013em; }
+    .intro p { margin-top: 9px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+    h2 { font-size: 19px; font-weight: 650; letter-spacing: -.018em; }
 
+    .workspace {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 12px 38px #16382d0b;
+    }
     .modes {
       display: flex;
-      gap: 6px;
-      width: fit-content;
-      max-width: 100%;
-      padding: 5px;
-      margin-bottom: 18px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: #e8e9f4;
+      gap: 26px;
+      padding: 0 var(--panel-padding);
+      border-bottom: 1px solid var(--line);
     }
 
     .modes button {
-      padding: 9px 17px;
+      position: relative;
+      padding: 15px 3px 13px;
       border: 0;
-      border-radius: 6px;
       background: transparent;
       color: var(--muted);
       font-weight: 650;
     }
-    .modes button[aria-pressed="true"] { background: var(--surface); color: var(--accent); }
-
-    .single-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
-    .form-card, .batch-results {
-      min-width: 0;
-      padding: clamp(18px, 3vw, 30px);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: var(--surface);
+    .modes button:hover, .modes button[aria-pressed="true"] { color: var(--accent); }
+    .modes button[aria-pressed="true"]::after {
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 3px;
+      border-radius: 2px 2px 0 0;
+      background: var(--accent);
+      content: "";
     }
-    label { font-weight: 650; }
+
+    .single-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .form-panel { min-width: 0; padding: var(--panel-padding); }
+    #batch-form { padding-block: min(24px, var(--panel-padding)); }
+    .field-label { display: block; font-size: 19px; font-weight: 650; letter-spacing: -.018em; }
     textarea {
       display: block;
       width: 100%;
-      min-height: 174px;
+      min-height: 168px;
       padding: 14px;
-      margin-top: 8px;
+      margin-top: 12px;
       resize: vertical;
       border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #fafafe;
+      border-radius: 9px;
+      background: var(--surface-soft);
       color: var(--ink);
-      line-height: 1.5;
+      line-height: 1.55;
     }
-    textarea::placeholder { color: #666b86; }
+    textarea::placeholder { color: var(--muted); }
 
-    .examples, .actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 16px;
-    }
-    .examples { color: var(--muted); font-size: 14px; }
-    .actions { margin-top: 20px; }
-    .primary, .secondary, .example {
-      border-radius: 7px;
-      padding: 10px 15px;
+    .actions { margin-top: 18px; }
+    .primary, .secondary {
+      min-height: 43px;
+      border-radius: 8px;
+      padding: 10px 17px;
       font-weight: 650;
     }
     .primary { border: 1px solid var(--accent); color: white; background: var(--accent); }
-    .primary:hover:not(:disabled) { background: #3b2999; }
-    .secondary { border: 1px solid var(--line); color: var(--accent); background: #fff; }
-    .secondary:hover:not(:disabled), .example:hover { background: var(--accent-soft); }
-    .example { padding: 5px 9px; border: 1px solid var(--line); background: #fafafe; color: var(--accent); }
+    .primary:hover:not(:disabled) { background: #104a3a; }
+    .secondary { border: 1px solid var(--line); color: var(--accent); background: var(--surface); }
+    .secondary:hover:not(:disabled) { background: var(--accent-soft); }
     .help, .error { margin-top: 7px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-    .error { margin-top: 14px; color: #9a253a; }
+    .error { margin-top: 14px; color: #952938; }
 
     .prediction {
       display: flex;
       flex-direction: column;
       min-width: 0;
-      padding: clamp(20px, 3vw, 32px);
-      border-radius: 16px;
-      background: #222343;
+      padding: var(--panel-padding);
+      background: var(--preview);
       color: #fff;
     }
-    .prediction h2 { color: #dddafb; }
-    .prediction-content { display: grid; align-content: center; padding: 24px 0; flex: 1; gap: 8px; }
+    .prediction h2 { color: var(--preview-muted); font-size: 15px; letter-spacing: 0; }
+    .prediction-content { display: grid; align-content: center; padding: 25px 0; flex: 1; gap: 9px; }
     .prediction-label {
-      font-size: clamp(26px, 4.1vw, 42px);
-      font-weight: 690;
-      line-height: 1.1;
-      letter-spacing: -.039em;
+      font-size: clamp(27px, 3.4vw, 39px);
+      font-weight: 650;
+      line-height: 1.13;
+      letter-spacing: -.04em;
     }
-    .prediction-detail { max-width: 34ch; color: #dadbef; line-height: 1.5; }
+    .prediction-detail { max-width: 34ch; color: var(--preview-muted); line-height: 1.5; }
+    .prediction-detail:empty { display: none; }
     .category-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 15px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
       padding: 14px 0 0;
-      border-top: 1px solid #595b85;
+      border-top: 1px solid #ffffff2b;
       margin: 0;
       list-style: none;
-      color: #eeeefe;
+      color: #e4f1eb;
       font-size: 13px;
     }
+    .category-legend li, .category { display: inline-flex; align-items: center; gap: 7px; }
     .category-legend li::before, .category::before {
-      display: inline-block;
-      width: 7px;
+      flex: 0 0 7px;
       height: 7px;
-      margin-right: 6px;
       border-radius: 50%;
-      background: var(--category-color, #6b6e84);
+      background: var(--category-dot, #647370);
       content: "";
     }
-    [data-category="bug_report"] { --category-color: #d05371; }
-    [data-category="feature_request"] { --category-color: #8b72ea; }
-    [data-category="user_experience"] { --category-color: #33998c; }
-    [data-category="rating"] { --category-color: #be8a35; }
+    [data-category="bug_report"] { --category-dot: #c45b66; --category-ink: #81333e; --category-bg: #f9e9ec; }
+    [data-category="feature_request"] { --category-dot: #9578cc; --category-ink: #554080; --category-bg: #f1ebfa; }
+    [data-category="user_experience"] { --category-dot: #539281; --category-ink: #225c4d; --category-bg: #e7f3ed; }
+    [data-category="rating"] { --category-dot: #ba873c; --category-ink: #734d1d; --category-bg: #fbf1de; }
 
-    input[type="file"] { display: block; width: 100%; margin-top: 12px; color: var(--muted); }
-    input[type="file"]::file-selector-button {
-      padding: 8px 11px;
-      margin-right: 9px;
+    .upload-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .file-picker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 9px 12px;
       border: 1px solid var(--line);
-      border-radius: 5px;
-      background: #fafafe;
-      color: var(--ink);
+      border-radius: 9px;
+      background: var(--surface-soft);
+    }
+    .file-picker:hover { border-color: #9abdb0; }
+    .file-picker:focus-within { outline: 2px solid #24876d; outline-offset: 2px; }
+    .file-picker input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
       cursor: pointer;
     }
-    .batch-results { margin-top: 16px; }
+    .file-picker label {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .file-name {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .batch-results { border-top: 1px solid var(--line); }
     .batch-header, .pagination {
       display: flex;
       align-items: center;
@@ -177,123 +254,145 @@
       flex-wrap: wrap;
       gap: 12px;
     }
-    .filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .batch-header { padding: 16px var(--panel-padding) 14px; }
+    .batch-header .help { overflow-wrap: anywhere; }
+    .filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+    .filter label { color: var(--muted); font-weight: 600; }
     select {
       max-width: 100%;
-      padding: 7px 9px;
+      padding: 7px 10px;
       border: 1px solid var(--line);
-      border-radius: 6px;
-      background: #fafafe;
+      border-radius: 8px;
+      background: var(--surface-soft);
       color: var(--ink);
     }
-    .table-wrap { margin-top: 12px; overflow-x: auto; }
+    .table-wrap { overflow-x: auto; }
+    .table-wrap:focus-visible { outline-offset: -2px; }
     table { width: 100%; border-collapse: collapse; text-align: left; line-height: 1.45; }
-    th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th:first-child, td:first-child { width: 4rem; }
-    th:last-child, td:last-child { width: 11rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th:first-child, td:first-child { width: 4.5rem; padding-left: var(--panel-padding); }
+    th:last-child, td:last-child { width: 12rem; padding-right: var(--panel-padding); }
     td { overflow-wrap: anywhere; }
-    th { background: #f7f7fd; font-size: 14px; }
-    .category { font-weight: 600; font-size: 14px; }
-    .pagination { margin-top: 16px; justify-content: flex-end; }
+    tbody tr:last-child td { border-bottom: 0; }
+    th { background: var(--surface-soft); color: var(--muted); font-size: 14px; font-weight: 650; }
+    .category {
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--category-bg, #eef2ef);
+      color: var(--category-ink, var(--muted));
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .review-source { width: 9rem; }
+    .review-source a { color: var(--accent); text-underline-offset: .17em; }
+    .pagination { justify-content: flex-end; padding: 14px var(--panel-padding); border-top: 1px solid var(--line); }
 
     @media (max-width: 680px) {
-      main { width: calc(100% - 32px); }
-      .intro { margin-bottom: 24px; }
+      main { width: calc(100% - 28px); }
+      .intro { gap: 12px; margin-bottom: 22px; }
+      .app-mark { flex-basis: 40px; height: 40px; }
+      .intro p { font-size: 14px; }
       .single-grid { grid-template-columns: 1fr; }
-      .prediction { min-height: 235px; }
-      th:first-child, td:first-child { width: 2.5rem; }
-      th:last-child, td:last-child { width: 7rem; }
+      .prediction { min-height: 204px; }
+      .upload-actions { grid-template-columns: 1fr; gap: 10px; }
+      .batch-header { gap: 10px; padding: 16px var(--panel-padding); }
+      table { min-width: 484px; }
+      th:first-child, td:first-child { width: 3.3rem; }
+      th:last-child, td:last-child { width: 9rem; }
+      .review-source { width: 6rem; }
     }
   </style>
 </head>
 <body>
   <main>
     <header class="intro">
-      <h1>App Review Classifier</h1>
-      <p>Find bug reports, feature requests, and other feedback in app store reviews.</p>
+      <div class="app-mark" aria-hidden="true"><span></span></div>
+      <div>
+        <h1>App Review Classifier</h1>
+        <p>Find bug reports and feature requests in app store feedback.</p>
+      </div>
     </header>
 
-    <nav class="modes" aria-label="Classification mode">
-      <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
-      <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
-    </nav>
+    <div class="workspace">
+      <nav class="modes" aria-label="Classification mode">
+        <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
+        <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
+      </nav>
 
-    <section id="single" class="single-grid" aria-label="Single review">
-      <form id="single-form" class="form-card">
-        <label for="review">Review text</label>
-        <textarea id="review" name="review" required maxlength="10000" placeholder="Paste an English app store review."></textarea>
-        <div class="examples">
-          <span>Try an example</span>
-          <button class="example" data-example="0" type="button">App crash</button>
-          <button class="example" data-example="1" type="button">Dark mode</button>
-        </div>
-        <div class="actions">
-          <button id="single-submit" class="primary" type="submit">Classify review</button>
-        </div>
-        <p id="single-error" class="error" role="alert" hidden></p>
-      </form>
-
-      <aside class="prediction" aria-labelledby="prediction-heading">
-        <h2 id="prediction-heading">Predicted category</h2>
-        <div class="prediction-content" aria-live="polite" aria-atomic="true">
-          <p id="prediction-label" class="prediction-label">Ready for a review</p>
-          <p id="prediction-detail" class="prediction-detail">Enter a review or try an example to see the result.</p>
-        </div>
-        <ul class="category-legend" aria-label="Model categories">
-          <li data-category="bug_report">Bug report</li>
-          <li data-category="feature_request">Feature request</li>
-          <li data-category="user_experience">User experience</li>
-          <li data-category="rating">Rating</li>
-        </ul>
-      </aside>
-    </section>
-
-    <section id="batch" aria-label="CSV batch" hidden>
-      <form id="batch-form" class="form-card">
-        <label for="csv-file">Review CSV</label>
-        <p id="csv-help" class="help">Use a column named <strong>review</strong>. Upload up to 5,000 rows or 5 MB.</p>
-        <input id="csv-file" name="file" type="file" accept=".csv,text/csv" aria-describedby="csv-help" required>
-        <div class="actions">
-          <button id="batch-submit" class="primary" type="submit">Classify CSV</button>
-          <button id="batch-sample" class="secondary" type="button">Try sample CSV</button>
-        </div>
-        <p id="batch-error" class="error" role="alert" hidden></p>
-      </form>
-
-      <section id="batch-results" class="batch-results" aria-labelledby="batch-heading" hidden>
-        <div class="batch-header">
-          <div>
-            <h2 id="batch-heading">Batch results</h2>
-            <p id="batch-summary" class="help" aria-live="polite"></p>
+      <section id="single" class="single-grid" aria-label="Single review">
+        <form id="single-form" class="form-panel">
+          <label class="field-label" for="review">Review text</label>
+          <textarea id="review" name="review" required maxlength="10000" placeholder="Paste an English app store review."></textarea>
+          <div class="actions">
+            <button id="single-submit" class="primary" type="submit">Classify review</button>
           </div>
-          <div class="filter">
-            <label for="category-filter">Category</label>
-            <select id="category-filter"></select>
+          <p id="single-error" class="error" role="alert" hidden></p>
+        </form>
+
+        <aside class="prediction" aria-labelledby="prediction-heading">
+          <h2 id="prediction-heading">Predicted category</h2>
+          <div class="prediction-content" aria-live="polite" aria-atomic="true">
+            <p id="prediction-label" class="prediction-label">Waiting for a review</p>
+            <p id="prediction-detail" class="prediction-detail"></p>
           </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th scope="col">Row</th><th scope="col">Review</th><th scope="col">Prediction</th></tr>
-            </thead>
-            <tbody id="batch-rows"></tbody>
-          </table>
-        </div>
-        <div id="pagination" class="pagination" aria-label="Batch pages" hidden>
-          <button id="page-prev" class="secondary" type="button">Previous</button>
-          <button id="page-next" class="secondary" type="button">Next</button>
-        </div>
+          <ul class="category-legend" aria-label="Model categories">
+            <li data-category="bug_report">Bug report</li>
+            <li data-category="feature_request">Feature request</li>
+            <li data-category="user_experience">User experience</li>
+            <li data-category="rating">Rating</li>
+          </ul>
+        </aside>
       </section>
-    </section>
+
+      <section id="batch" aria-label="CSV batch" hidden>
+        <form id="batch-form" class="form-panel">
+          <h2>Review CSV</h2>
+          <p id="csv-help" class="help">Use a <strong>review</strong> column. Add <code>app</code> and <code>source_url</code> to show sources. The limits are 5,000 rows and 5 MB per file.</p>
+          <div class="upload-actions">
+            <div class="file-picker">
+              <input id="csv-file" name="file" type="file" accept=".csv,text/csv" aria-describedby="csv-help" required>
+              <label for="csv-file">Choose CSV</label>
+              <span id="file-name" class="file-name">No file selected</span>
+            </div>
+            <button id="batch-submit" class="primary" type="submit">Classify CSV</button>
+          </div>
+          <p id="batch-error" class="error" role="alert" hidden></p>
+        </form>
+
+        <section id="batch-results" class="batch-results" aria-labelledby="batch-heading" hidden>
+          <div class="batch-header">
+            <div>
+              <h2 id="batch-heading">Batch results</h2>
+              <p id="batch-summary" class="help" aria-live="polite"></p>
+            </div>
+            <div class="filter">
+              <label for="category-filter">Category</label>
+              <select id="category-filter"></select>
+            </div>
+          </div>
+          <div class="table-wrap" role="region" aria-label="Review predictions" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Row</th>
+                  <th scope="col">Review</th>
+                  <th id="batch-source-heading" class="review-source" scope="col" hidden>Source</th>
+                  <th scope="col">Prediction</th>
+                </tr>
+              </thead>
+              <tbody id="batch-rows"></tbody>
+            </table>
+          </div>
+          <div id="pagination" class="pagination" aria-label="Batch pages" hidden>
+            <button id="page-prev" class="secondary" type="button">Previous</button>
+            <button id="page-next" class="secondary" type="button">Next</button>
+          </div>
+        </section>
+      </section>
+    </div>
   </main>
 
   <script>
-    const examples = [
-      "The app crashes every time I try to pay.",
-      "Please add a dark mode option.",
-      "I love this app. Five stars!",
-      "The app freezes and closes whenever I open it.",
-    ];
     const categories = {
       bug_report: ["Bug report", "The review describes something that fails or behaves unexpectedly."],
       feature_request: ["Feature request", "The review asks for a new feature or a change."],
@@ -305,15 +404,17 @@
     const modes = document.querySelectorAll(".modes button");
     const reviewInput = document.getElementById("review");
     const predictionLabel = document.getElementById("prediction-label");
+    const idlePredictionLabel = predictionLabel.textContent;
     const predictionDetail = document.getElementById("prediction-detail");
     const singleSubmit = document.getElementById("single-submit");
     const singleError = document.getElementById("single-error");
     const fileInput = document.getElementById("csv-file");
+    const fileName = document.getElementById("file-name");
     const batchSubmit = document.getElementById("batch-submit");
-    const batchSample = document.getElementById("batch-sample");
     const batchError = document.getElementById("batch-error");
     const batchResults = document.getElementById("batch-results");
     const batchSummary = document.getElementById("batch-summary");
+    const sourceHeading = document.getElementById("batch-source-heading");
     const filter = document.getElementById("category-filter");
     const tableBody = document.getElementById("batch-rows");
     const pagination = document.getElementById("pagination");
@@ -333,14 +434,6 @@
       });
     }
 
-    for (const button of document.querySelectorAll("[data-example]")) {
-      button.addEventListener("click", () => {
-        reviewInput.value = examples[Number(button.dataset.example)];
-        resetPrediction();
-        reviewInput.focus();
-      });
-    }
-
     function showError(element, message) {
       element.textContent = message;
       element.hidden = !message;
@@ -348,11 +441,11 @@
 
     function resetPrediction() {
       showError(singleError, "");
-      predictionLabel.textContent = "Ready for a review";
-      predictionDetail.textContent = "Enter a review or try an example to see the result.";
+      predictionLabel.textContent = idlePredictionLabel;
+      predictionDetail.textContent = "";
     }
     reviewInput.addEventListener("input", () => {
-      if (predictionLabel.textContent !== "Ready for a review" || !singleError.hidden) {
+      if (predictionLabel.textContent !== idlePredictionLabel || !singleError.hidden) {
         resetPrediction();
       }
     });
@@ -395,11 +488,34 @@
       }
     });
 
+    function renderSource(cell, row) {
+      cell.className = "review-source";
+      cell.textContent = row.app || row.source_url || "—";
+      if (!row.source_url) return;
+
+      let url;
+      try {
+        url = new URL(row.source_url);
+      } catch {
+        return;
+      }
+      if (url.protocol !== "https:" && url.protocol !== "http:") return;
+
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = row.app || url.hostname;
+      cell.replaceChildren(link);
+    }
+
     function renderBatch() {
       const selected = filter.value;
       const matching = batchRows.filter((row) => !selected || (row.label || "empty") === selected);
       const start = page * pageSize;
       const shown = matching.slice(start, start + pageSize);
+      const showSources = batchRows.some((row) => row.app || row.source_url);
+      sourceHeading.hidden = !showSources;
       const output = document.createDocumentFragment();
       for (const row of shown) {
         const line = document.createElement("tr");
@@ -407,22 +523,25 @@
         numberCell.textContent = row.row;
         const reviewCell = line.insertCell();
         reviewCell.textContent = row.review;
+        if (showSources) renderSource(line.insertCell(), row);
         const categoryCell = line.insertCell();
-        categoryCell.dataset.category = row.label || "empty";
-        categoryCell.className = "category";
-        categoryCell.textContent = categories[row.label || "empty"][0];
+        const category = document.createElement("span");
+        category.dataset.category = row.label || "empty";
+        category.className = "category";
+        category.textContent = categories[row.label || "empty"][0];
+        categoryCell.append(category);
         output.append(line);
       }
       if (!shown.length) {
         const message = document.createElement("tr");
         const cell = message.insertCell();
-        cell.colSpan = 3;
+        cell.colSpan = showSources ? 4 : 3;
         cell.textContent = "No reviews match this category.";
         output.append(message);
       }
       tableBody.replaceChildren(output);
       const range = shown.length ? (start + 1) + "–" + (start + shown.length) : "0";
-      batchSummary.textContent = batchFileName + " · Showing " + range + " of " + matching.length;
+      batchSummary.textContent = `Showing ${range} of ${matching.length} from ${batchFileName}`;
       pagination.hidden = matching.length <= pageSize;
       prevPage.disabled = page === 0;
       nextPage.disabled = start + pageSize >= matching.length;
@@ -431,7 +550,6 @@
     async function classifyBatch(file) {
       showError(batchError, "");
       batchSubmit.disabled = true;
-      batchSample.disabled = true;
       batchSubmit.textContent = "Classifying…";
       try {
         const form = new FormData();
@@ -451,18 +569,17 @@
         showError(batchError, error.message);
       } finally {
         batchSubmit.disabled = false;
-        batchSample.disabled = false;
         batchSubmit.textContent = "Classify CSV";
       }
     }
 
+    fileInput.addEventListener("change", () => {
+      fileName.textContent = fileInput.files[0]?.name ?? "No file selected";
+      showError(batchError, "");
+    });
     document.getElementById("batch-form").addEventListener("submit", (event) => {
       event.preventDefault();
       classifyBatch(fileInput.files[0]);
-    });
-    batchSample.addEventListener("click", () => {
-      const sample = new File(["review\n" + examples.join("\n")], "sample-reviews.csv", {type: "text/csv"});
-      classifyBatch(sample);
     });
     filter.addEventListener("change", () => { page = 0; renderBatch(); });
     prevPage.addEventListener("click", () => { page -= 1; renderBatch(); });

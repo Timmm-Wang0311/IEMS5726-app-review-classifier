@@ -29,4 +29,6 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 
 For the baseline, mount `artifacts/baseline/model.joblib` as `/models/model.joblib` and use the image's default model setting.
 
-Try the **App crash** and **Dark mode** examples or select **CSV batch** and try the sample. A custom CSV needs a UTF-8 `review` column.
+In **Single review**, paste an English review and click **Classify review**. In **CSV batch**, upload a UTF-8 CSV with a `review` column and click **Classify CSV**.
+
+Include `app` and `source_url` columns to show the app name as a link to the review source in the results table.
