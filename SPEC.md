@@ -13,8 +13,8 @@
 
 ## 页面行为
 
-- **Single review** 接受一条英文评论，点击 **Classify review** 后显示预测类别。页面内置 **App crash** 和 **Dark mode** 两条示例。
-- **CSV batch** 接受 UTF-8 CSV。文件需要一个名为 `review` 的列，其他列可以保留。输出按输入记录的顺序展示，`review` 为空的记录标为 **Empty review**。页面支持按预测类别筛选，超过 25 条匹配记录时分页。
+- **Single review** 接受一条英文评论，点击 **Classify review** 后显示预测类别和说明。
+- **CSV batch** 接受含 `review` 列的 UTF-8 CSV。提供 `app` 和 `source_url` 时，结果表的 **Source** 列会显示可点击的 App 名称。输出按输入顺序排列，空评论标为 **Empty review**。页面支持按预测类别筛选，超过 25 条匹配记录时分页。
 - 每条评论最多 10,000 个字符。每个 CSV 最多 5,000 条记录，大小上限为 5 MiB。格式错误或超限时，页面显示相应错误。
 
 ## 架构与接口
@@ -32,7 +32,7 @@ flowchart LR
 | --- | --- | --- |
 | `GET /` | 浏览器访问 | 分类网页 |
 | `POST /api/predict` | JSON 字段 `review` | 带 `label` 的 JSON 对象 |
-| `POST /api/predict-batch` | Multipart 字段 `file` 中的 CSV | JSON 数组，每条含 `row`、`review`、`label`。记录编号从 1 开始，空评论的 `label` 为 `null` |
+| `POST /api/predict-batch` | Multipart 字段 `file` 中的 CSV | JSON 数组，每条含 `row`、`review`、`label`，有来源时带上 `app` 或 `source_url`。记录编号从 1 开始，空评论的 `label` 为 `null` |
 
 后端先做 Unicode NFKC 和空白规范化，再调用已经训练好的模型进行预测。单条评论为空或 CSV 格式不合要求时返回 `422`，CSV 文件大小或记录数超限时返回 `413`。
 
@@ -65,9 +65,9 @@ python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 
 | 场景 | 预期结果 |
 | --- | --- |
-| 选择 **App crash** 后点击 **Classify review** | 显示 **Bug report** |
-| 选择 **Dark mode** 后点击 **Classify review** | 显示 **Feature request** |
-| 选择 **CSV batch** 并点击 **Try sample CSV** | 显示 4 条结果，筛选 **Bug report** 后显示 2 条 |
+| 在 **Single review** 粘贴英文评论并点击 **Classify review** | 显示评论的预测类别和说明 |
+| 在 **CSV batch** 上传含 `review` 列的 CSV 并点击 **Classify CSV** | 按文件顺序显示分类结果，筛选 **Bug report** 后只显示预测为 Bug 的记录 |
+| 上传同时含 `app` 和 `source_url` 的 CSV | **Source** 列显示 App 名称，点击名称可打开对应的来源页 |
 | 上传含空评论、逗号或引号的合法 CSV | 非空记录正常分类，空记录显示 **Empty review** |
 | 上传没有 `review` 列的 CSV | 页面提示检查列名 |
 
