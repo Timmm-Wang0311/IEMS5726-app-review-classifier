@@ -91,7 +91,7 @@ python3 source_code/evaluate_models.py \
 
 Use the saved checkpoint paths from training or `artifacts/lstm/model.pt` and `artifacts/minilm` from the extracted weights archive. The evaluator writes test metrics and input hashes, a predictions CSV keyed by review ID, and side-by-side confusion matrices to `artifacts/evaluation/`. Each matrix uses true labels as rows and predicted labels as columns. Counts and percentages within each true class appear in the cells.
 
-MiniLM has the highest test Macro-F1 and bug report recall on the fixed split. [Full test comparison](SPEC.md#数据和模型)
+MiniLM has the highest test Macro-F1 and bug report recall on the fixed split. With a MiniLM checkpoint, the evaluator also saves a paired 95% bootstrap interval for the Macro-F1 difference from TF-IDF. It resamples reviews within each true class and keeps the two models' predictions paired. [Full test comparison](SPEC.md#数据和模型)
 
 ## Generate report figures
 
@@ -102,15 +102,18 @@ python3 source_code/plot_report_figures.py \
 
 Use the history from the LSTM run selected for the comparison. The script reads the counts from `data/processed/summary.json` and saves `review_class_distribution.png` and `lstm_learning_curves.png` to `artifacts/report/`. It plots the recorded weighted training and validation losses, validation Macro-F1 and accuracy, and the selected epoch. The test evaluator generates the third figure, `test_confusion_matrices.png`.
 
-## Build the course archives
+## Build the submission source ZIP
+
+Extract the three-model weights into the project root before rebuilding. Pass the verified download URL with `--weights-url` so the submission archive includes it.
 
 ```bash
 python3 source_code/build_delivery.py \
-  --lstm-model artifacts/lstm/run-xxxxxx/model.pt \
-  --minilm-model artifacts/minilm-training/run-xxxxxx
+  --lstm-model artifacts/lstm/model.pt \
+  --minilm-model artifacts/minilm \
+  --weights-url 'https://drive.google.com/file/d/1BY0gbFdWpDtMEZrlvTnnEuNmUxRx9qWs/view'
 ```
 
-The command creates source and model ZIP files under `artifacts/delivery/`. After hosting the model archive, pass its tested download link with `--weights-url` to include that link in `application/MODELS.md` inside the source ZIP. The MiniLM encoder and tokenizer are distributed under Apache 2.0, with the license included in the model archive. [Apache License 2.0](source_code/licenses/MiniLM-Apache-2.0.txt)
+The command creates `IEMS5726_App_Review_Classifier_Source.zip` and a separate model weights ZIP under `artifacts/delivery/`. The source ZIP contains the model link in `application/MODELS.md` and the demo CSV in `application/app_store_demo.csv`. If checkpoints change, upload the matching weights archive and use its download URL. The MiniLM encoder and tokenizer are distributed under Apache 2.0, with the license included in the model archive. [Apache License 2.0](source_code/licenses/MiniLM-Apache-2.0.txt)
 
 ## Data attribution
 

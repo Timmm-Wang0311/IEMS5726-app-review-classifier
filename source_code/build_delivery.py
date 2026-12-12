@@ -35,6 +35,7 @@ SOURCE_FILES = (
     "application/Dockerfile",
     "application/README.md",
     "application/app.py",
+    "application/app_store_demo.csv",
     "application/index.html",
     "application/minilm.py",
     "application/lstm_classifier.py",

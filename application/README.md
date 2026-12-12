@@ -30,3 +30,5 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 For MiniLM alone, mount `artifacts/minilm` at `/models` and set `REVIEW_CLASSIFIER_MODEL=/models`. For TF-IDF alone, mount `artifacts/baseline/model.joblib` at `/models/model.joblib` and use the image's default model setting.
 
 Choose a model in the **Model** menu. In **Single review**, paste an English review and click **Classify review**. In **CSV batch**, upload a UTF-8 CSV with a `review` column and click **Classify CSV**. Include `app` and `source_url` columns to show clickable review sources.
+
+To reproduce the demo, upload [app_store_demo.csv](app_store_demo.csv) with MiniLM selected. It contains four short App Store review excerpts from Frotz, Ranker, Proton Drive, and mimi. Each row links to its original storefront's reviews page. Select **Bug report** in the Category menu to show the Frotz result.

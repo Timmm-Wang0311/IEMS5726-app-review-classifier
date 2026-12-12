@@ -12,6 +12,7 @@ from tempfile import mkdtemp
 import joblib
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
+import numpy as np
 import torch
 
 from train_baseline import DEFAULT_DATA_DIR, DEFAULT_OUTPUT_DIR as BASELINE_DIR, ROOT, evaluate
@@ -22,6 +23,11 @@ MODEL_NAMES = {
     "tfidf_logistic_regression": "TF-IDF + Logistic Regression",
     "lstm": "LSTM",
     "minilm": "MiniLM + Logistic Regression",
+}
+PLOT_MODEL_NAMES = {
+    "tfidf_logistic_regression": "TF-IDF + logistic regression",
+    "lstm": "LSTM",
+    "minilm": "MiniLM + logistic regression",
 }
 
 
@@ -47,15 +53,52 @@ def predict_lstm(checkpoint: dict, reviews: list[str]) -> list[str]:
     return predicted
 
 
+def paired_bootstrap_macro_f1(
+    actual: list[str], baseline: list[str], minilm: list[str], labels: list[str],
+    draws: int = 10_000, seed: int = 5726,
+) -> dict:
+    """Estimate uncertainty in MiniLM minus TF-IDF Macro-F1 on paired reviews."""
+    label_ids = {label: index for index, label in enumerate(labels)}
+    class_count = len(labels)
+    truth = np.array([label_ids[label] for label in actual], dtype=np.intp)
+    baseline_codes = truth * class_count + [label_ids[label] for label in baseline]
+    minilm_codes = truth * class_count + [label_ids[label] for label in minilm]
+    strata = [np.flatnonzero(truth == label_id) for label_id in range(class_count)]
+
+    def macro_f1(codes: np.ndarray) -> float:
+        matrix = np.bincount(codes, minlength=class_count**2).reshape(class_count, class_count)
+        denominator = matrix.sum(axis=0) + matrix.sum(axis=1)
+        scores = np.divide(
+            2 * matrix.diagonal(), denominator,
+            out=np.zeros(class_count), where=denominator > 0,
+        )
+        return float(scores.mean())
+
+    rng = np.random.default_rng(seed)
+    differences = np.empty(draws)
+    for draw in range(draws):
+        sample = np.concatenate([rng.choice(rows, size=rows.size) for rows in strata])
+        differences[draw] = macro_f1(minilm_codes[sample]) - macro_f1(baseline_codes[sample])
+    lower, upper = np.quantile(differences, [0.025, 0.975])
+    return {
+        "comparison": "minilm_minus_tfidf_macro_f1",
+        "point_difference": macro_f1(minilm_codes) - macro_f1(baseline_codes),
+        "percentile_95_ci": [float(lower), float(upper)],
+        "resampling": "paired within true class",
+        "draws": draws,
+        "seed": seed,
+    }
+
+
 def plot_confusion_matrices(results: dict, labels: list[str], size: int, path: Path) -> None:
-    figure = Figure(figsize=(5 * len(results) + 2, 5.6), facecolor="white")
-    figure.set_layout_engine("constrained", h_pad=0.10, w_pad=0.12)
+    figure = Figure(figsize=(4.1 * len(results) + 1.1, 4.75), facecolor="white")
+    figure.set_layout_engine("constrained", h_pad=0.12, w_pad=0.12)
     axes = figure.subplots(1, len(results), sharex=True, sharey=True)
     label_ticks = range(len(labels))
     x_labels = [label.replace("_", "\n").capitalize() for label in labels]
     y_labels = [label.replace("_", " ").capitalize() for label in labels]
     for axis, (key, result) in zip(axes, results.items(), strict=True):
-        name = MODEL_NAMES[key]
+        name = PLOT_MODEL_NAMES[key]
         counts = result["confusion_matrix"]
         shares = []
         for row in counts:
@@ -63,10 +106,10 @@ def plot_confusion_matrices(results: dict, labels: list[str], size: int, path: P
             shares.append([count / total if total else 0.0 for count in row])
 
         image = axis.imshow(shares, vmin=0, vmax=1, cmap="Blues")
-        axis.set_title(f"{name}\nMacro-F1 {result['macro_f1']:.3f}", loc="left", pad=12)
+        axis.set_title(f"{name}\nMacro-F1 {result['macro_f1']:.3f}", loc="left", pad=11, fontsize=12)
         axis.set_xticks(label_ticks, labels=x_labels)
         axis.set_yticks(label_ticks, labels=y_labels)
-        axis.tick_params(length=0)
+        axis.tick_params(length=0, labelsize=10)
         for row, share_row in enumerate(shares):
             for column, share in enumerate(share_row):
                 axis.text(
@@ -160,6 +203,10 @@ def main() -> None:
         "sha256": checksums,
         "models": results,
     }
+    if "minilm_prediction" in prediction_columns:
+        metrics["macro_f1_bootstrap"] = paired_bootstrap_macro_f1(
+            actual, baseline_predictions, prediction_columns["minilm_prediction"], labels,
+        )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     run_dir = Path(mkdtemp(prefix="run-", dir=args.output_dir))
