@@ -3,3 +3,5 @@
 !app.py
 !index.html
 !minilm.py
+!lstm_classifier.py
+!lstm_model.py

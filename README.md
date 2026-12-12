@@ -13,6 +13,8 @@ python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 
 The app loads MiniLM from `artifacts/minilm` when that directory is present. A baseline-only checkout loads `artifacts/baseline/model.joblib`. Set `REVIEW_CLASSIFIER_MODEL` to choose a model bundle directory or a baseline checkpoint file. [Open the local demo](http://127.0.0.1:8000)
 
+Use the model selector for both single and CSV predictions. The extracted archive supplies the optional LSTM at `artifacts/lstm/model.pt`. Set `REVIEW_CLASSIFIER_LSTM_MODEL` to use a different LSTM checkpoint.
+
 Paste a single English review to classify it. For batch prediction, upload a UTF-8 CSV with a column named `review` and filter predictions by category. Optional `app` and `source_url` columns let readers trace each review to its source. The app marks empty review rows.
 
 The application also has a runtime-only dependency file and a container configuration. [Deployment instructions](application/README.md)

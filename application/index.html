@@ -318,6 +318,8 @@
         <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
         <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
       </nav>
+      <label for="model-select">Classification model</label>
+      <select id="model-select"><option value="">Server default</option></select>
 
       <section id="single" class="single-grid" aria-label="Single review">
         <form id="single-form" class="form-panel">
@@ -420,6 +422,16 @@
     const pagination = document.getElementById("pagination");
     const prevPage = document.getElementById("page-prev");
     const nextPage = document.getElementById("page-next");
+    const modelSelect = document.getElementById("model-select");
+    fetch("/api/models").then(response => response.json()).then(({models, default: preferred}) => {
+      modelSelect.replaceChildren(...Object.entries(models).map(([id, name]) => new Option(name, id)));
+      modelSelect.value = preferred;
+    }).catch(() => { modelSelect.title = "Using the server default"; });
+    modelSelect.addEventListener("change", () => {
+      resetPrediction();
+      batchResults.hidden = true;
+      batchRows = [];
+    });
     let batchRows = [];
     let batchFileName = "";
     let page = 0;
@@ -470,11 +482,12 @@
       const review = reviewInput.value;
       showError(singleError, "");
       singleSubmit.disabled = true;
+      modelSelect.disabled = true;
       singleSubmit.textContent = "Classifying…";
       try {
         const result = await requestPrediction("/api/predict", {
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({review}),
+          body: JSON.stringify({review, model: modelSelect.value || null}),
         });
         if (reviewInput.value !== review) return;
         const [label, detail] = categories[result.label];
@@ -484,6 +497,7 @@
         if (reviewInput.value === review) showError(singleError, error.message);
       } finally {
         singleSubmit.disabled = false;
+        modelSelect.disabled = singleSubmit.disabled || batchSubmit.disabled;
         singleSubmit.textContent = "Classify review";
       }
     });
@@ -550,11 +564,12 @@
     async function classifyBatch(file) {
       showError(batchError, "");
       batchSubmit.disabled = true;
+      modelSelect.disabled = true;
       batchSubmit.textContent = "Classifying…";
       try {
         const form = new FormData();
         form.append("file", file);
-        batchRows = await requestPrediction("/api/predict-batch", {body: form});
+        batchRows = await requestPrediction("/api/predict-batch" + (modelSelect.value ? "?model=" + encodeURIComponent(modelSelect.value) : ""), {body: form});
         batchFileName = file.name;
         filter.replaceChildren(new Option("All categories", ""));
         for (const [key, category] of Object.entries(categories)) {
@@ -569,6 +584,7 @@
         showError(batchError, error.message);
       } finally {
         batchSubmit.disabled = false;
+        modelSelect.disabled = singleSubmit.disabled || batchSubmit.disabled;
         batchSubmit.textContent = "Classify CSV";
       }
     }

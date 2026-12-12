@@ -1,6 +1,6 @@
 # Deploy the App Review Classifier
 
-The application runs a frozen MiniLM encoder and a fitted logistic regression head on CPU. A TF-IDF checkpoint can also be loaded for the demo. The LSTM checkpoint is used in the model comparison.
+The application runs a frozen MiniLM encoder and a fitted logistic regression head on CPU. A TF-IDF checkpoint can also be loaded for the demo. The model selector offers each installed checkpoint for both single and CSV predictions, including LSTM at `artifacts/lstm/model.pt`.
 
 Extract the model archive into the project root. The MiniLM bundle contains `artifacts/minilm/model.onnx`, `tokenizer.json`, and `classifier.joblib`. A submission ZIP includes its download link in `MODELS.md`.
 
@@ -17,13 +17,13 @@ Set `REVIEW_CLASSIFIER_MODEL` to use a trained MiniLM directory or an individual
 
 ## Run with Docker
 
-From the project root, build the image and mount the MiniLM model directory.
+From the project root, build the image and mount the extracted artifacts directory for all three models.
 
 ```bash
 docker build -t iems5726-review-classifier application
 docker run --rm -p 127.0.0.1:8000:8000 \
-  -e REVIEW_CLASSIFIER_MODEL=/models \
-  --mount "type=bind,source=$(pwd)/artifacts/minilm,target=/models,readonly" \
+  -e REVIEW_CLASSIFIER_MODEL=/app/artifacts/minilm \
+  --mount "type=bind,source=$(pwd)/artifacts,target=/app/artifacts,readonly" \
   iems5726-review-classifier
 ```
 
