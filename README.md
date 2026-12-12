@@ -7,13 +7,13 @@ IEMS5726 course project for finding bug reports and feature requests in app stor
 Extract the model archive into the project root, or train a model using the commands below. Start the demo from the repository root.
 
 ```bash
-python3 -m pip install -r application/requirements.txt
+python3 -m pip install -r application/requirements.txt -r application/requirements-lstm.txt
 python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 ```
 
 The app loads MiniLM from `artifacts/minilm` when that directory is present. A baseline-only checkout loads `artifacts/baseline/model.joblib`. Set `REVIEW_CLASSIFIER_MODEL` to choose a model bundle directory or a baseline checkpoint file. [Open the local demo](http://127.0.0.1:8000)
 
-Use the model selector for both single and CSV predictions. The extracted archive supplies the optional LSTM at `artifacts/lstm/model.pt`. Set `REVIEW_CLASSIFIER_LSTM_MODEL` to use a different LSTM checkpoint.
+Use the **Model** menu for both single and CSV predictions. The menu uses the packaged LSTM at `artifacts/lstm/model.pt` or the latest local LSTM checkpoint. Set `REVIEW_CLASSIFIER_LSTM_MODEL` to choose a specific run.
 
 Paste a single English review to classify it. For batch prediction, upload a UTF-8 CSV with a column named `review` and filter predictions by category. Optional `app` and `source_url` columns let readers trace each review to its source. The app marks empty review rows.
 
@@ -43,7 +43,7 @@ The training input comes from the workbook's `review` column. The script normali
 
 The split uses seed `5726` and shuffles within each label, targeting 70% training, 15% validation, and 15% testing. Build feature vocabularies and fit any data-dependent preprocessing on the training split. Use the validation split for model choices and reserve the test split for the final comparison.
 
-The published workbook contains 3,691 rows. Cleaning removes 2 blank rows, 150 redundant same-label rows, and 728 rows from conflicting-label groups.
+The published workbook contains 3,691 rows. Cleaning removes 2 blank rows, 150 redundant same-label rows, and 728 rows across 353 groups of identical normalized text with different labels. The resulting single-label dataset contains 2,811 reviews.
 
 | Label | Train | Validation | Test |
 | --- | ---: | ---: | ---: |
@@ -92,6 +92,15 @@ python3 source_code/evaluate_models.py \
 Use the saved checkpoint paths from training or `artifacts/lstm/model.pt` and `artifacts/minilm` from the extracted weights archive. The evaluator writes test metrics and input hashes, a predictions CSV keyed by review ID, and side-by-side confusion matrices to `artifacts/evaluation/`. Each matrix uses true labels as rows and predicted labels as columns. Counts and percentages within each true class appear in the cells.
 
 MiniLM has the highest test Macro-F1 and bug report recall on the fixed split. [Full test comparison](SPEC.md#数据和模型)
+
+## Generate report figures
+
+```bash
+python3 source_code/plot_report_figures.py \
+  --lstm-history artifacts/lstm/run-xxxxxx/training_history.csv
+```
+
+Use the history from the LSTM run selected for the comparison. The script reads the counts from `data/processed/summary.json` and saves `review_class_distribution.png` and `lstm_learning_curves.png` to `artifacts/report/`. It plots the recorded weighted training and validation losses, validation Macro-F1 and accuracy, and the selected epoch. The test evaluator generates the third figure, `test_confusion_matrices.png`.
 
 ## Build the course archives
 
