@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
-COPY app.py index.html minilm.py ./application/
+COPY app.py index.html minilm.py lstm_classifier.py lstm_model.py ./application/
 
 USER 10001:10001
 EXPOSE 8000

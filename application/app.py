@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import csv
 from io import StringIO
-import logging
 import os
 from pathlib import Path
 import unicodedata
@@ -24,29 +23,43 @@ MAX_CSV_ROWS = 5_000
 REVIEW_LABELS = {"bug_report", "feature_request", "user_experience", "rating"}
 
 
+MODEL_NAMES = {"minilm": "MiniLM", "baseline": "TF-IDF + Logistic Regression", "lstm": "LSTM"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    configured_model = os.environ.get("REVIEW_CLASSIFIER_MODEL")
-    if configured_model is not None:
-        model_path = Path(configured_model)
-    else:
-        model_path = DEFAULT_MINILM_MODEL if DEFAULT_MINILM_MODEL.is_dir() else DEFAULT_MODEL
+    paths = {
+        "minilm": DEFAULT_MINILM_MODEL,
+        "baseline": DEFAULT_MODEL,
+        "lstm": Path(os.getenv("REVIEW_CLASSIFIER_LSTM_MODEL", DEFAULT_MODEL.parents[1] / "lstm/model.pt")),
+    }
+    preferred = "minilm"
+    if configured := os.getenv("REVIEW_CLASSIFIER_MODEL"):
+        path = Path(configured)
+        if not path.exists():
+            raise RuntimeError(f"Configured checkpoint missing at {path}")
+        preferred = "minilm" if path.is_dir() else "baseline"
+        paths[preferred] = path
 
-    if model_path.is_dir():
-        from application.minilm import MiniLMClassifier
-
-        classifier = MiniLMClassifier(model_path)
-    elif model_path.is_file():
-        classifier = joblib.load(model_path)
-    else:
-        raise RuntimeError(
-            f"Model checkpoint missing at {model_path}. Extract the model archive or run "
-            "source_code/train_baseline.py, then check REVIEW_CLASSIFIER_MODEL."
-        )
-    if set(getattr(classifier, "classes_", ())) != REVIEW_LABELS:
-        raise RuntimeError("The checkpoint must predict the four project labels.")
-    app.state.classifier = classifier
-    logging.getLogger("uvicorn.error").info("Loaded classifier from %s", model_path)
+    models = {}
+    for name, path in paths.items():
+        if not path.exists():
+            continue
+        if name == "minilm":
+            from application.minilm import MiniLMClassifier
+            model = MiniLMClassifier(path)
+        elif name == "lstm":
+            from application.lstm_classifier import LSTMClassifier
+            model = LSTMClassifier(path)
+        else:
+            model = joblib.load(path)
+        if set(model.classes_) != REVIEW_LABELS:
+            raise RuntimeError(f"{name} must predict the four project labels.")
+        models[name] = model
+    if not models:
+        raise RuntimeError("No classifier weights found. Extract the model archive into the project root.")
+    app.state.models = models
+    app.state.default_model = preferred if preferred in models else next(iter(models))
     yield
 
 
@@ -54,6 +67,7 @@ app = FastAPI(title="App Review Classifier", lifespan=lifespan)
 
 
 class ReviewInput(BaseModel):
+    model: str | None = None
     review: str = Field(min_length=1, max_length=MAX_REVIEW_LENGTH)
 
 
@@ -109,6 +123,19 @@ def home() -> FileResponse:
     return FileResponse(APP_DIR / "index.html")
 
 
+@app.get("/api/models")
+def list_models(request: Request):
+    return {"default": request.app.state.default_model,
+            "models": {key: MODEL_NAMES[key] for key in request.app.state.models}}
+
+
+def select_model(request: Request, name: str | None):
+    key = request.app.state.default_model if name is None else name
+    if key not in request.app.state.models:
+        raise HTTPException(422, "Selected model is unavailable.")
+    return request.app.state.models[key]
+
+
 @app.post("/api/predict")
 def predict(data: ReviewInput, request: Request) -> dict[str, str]:
     review = normalize_review(data.review)
@@ -116,16 +143,17 @@ def predict(data: ReviewInput, request: Request) -> dict[str, str]:
         raise HTTPException(422, "Enter a review to classify.")
     if len(review) > MAX_REVIEW_LENGTH:
         raise HTTPException(422, "Keep the review within 10,000 characters.")
-    label = request.app.state.classifier.predict([review])[0]
+    label = select_model(request, data.model).predict([review])[0]
     return {"label": str(label)}
 
 
 @app.post("/api/predict-batch", response_model_exclude_unset=True)
-def predict_batch(file: UploadFile, request: Request) -> list[ClassifiedRow]:
+def predict_batch(file: UploadFile, request: Request, model: str | None = None) -> list[ClassifiedRow]:
+    classifier = select_model(request, model)
     rows = read_csv_rows(file.file.read(MAX_CSV_BYTES + 1))
     non_empty = [row for row in rows if row.review]
     if non_empty:
-        labels = request.app.state.classifier.predict([row.review for row in non_empty])
+        labels = classifier.predict([row.review for row in non_empty])
         for row, label in zip(non_empty, labels, strict=True):
             row.label = str(label)
     return rows

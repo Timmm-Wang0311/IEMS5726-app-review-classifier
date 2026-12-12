@@ -36,6 +36,8 @@ SOURCE_FILES = (
     "application/app.py",
     "application/index.html",
     "application/minilm.py",
+    "application/lstm_classifier.py",
+    "application/lstm_model.py",
     "application/requirements.txt",
 )
 
