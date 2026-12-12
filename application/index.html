@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eef4f1">
+  <meta name="theme-color" content="#eeeeee">
   <title>App Review Classifier</title>
   <style>
     :root {
       color-scheme: light;
-      --page: #eef4f1;
+      --page: #eeeeee;
       --surface: #fff;
-      --surface-soft: #f7faf8;
-      --ink: #19302d;
-      --muted: #536762;
-      --line: #d9e4df;
-      --accent: #17624e;
-      --accent-soft: #e8f3ed;
-      --preview: #143830;
-      --preview-muted: #b9d5ca;
+      --surface-soft: #f6f6f6;
+      --ink: #1b1b1b;
+      --muted: #545454;
+      --line: #dcdcdc;
+      --accent: #1c1c1c;
+      --accent-soft: #ececec;
+      --preview: #171717;
+      --preview-muted: #d2d2d2;
       --panel-padding: clamp(20px, 3vw, 34px);
       font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
       color: var(--ink);
@@ -31,7 +31,7 @@
     button { cursor: pointer; }
     button:disabled { cursor: default; opacity: .6; }
     :focus-visible {
-      outline: 2px solid #24876d;
+      outline: 2px solid #595959;
       outline-offset: 3px;
     }
 
@@ -89,7 +89,7 @@
       line-height: 1.08;
       letter-spacing: -.048em;
     }
-    .intro p { margin-top: 9px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+    .intro p { margin-top: 9px; color: var(--muted); font-size: 17px; line-height: 1.5; }
     h2 { font-size: 19px; font-weight: 650; letter-spacing: -.018em; }
 
     .workspace {
@@ -97,13 +97,30 @@
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
-      box-shadow: 0 12px 38px #16382d0b;
+      box-shadow: 0 12px 38px #1a1a1a0d;
     }
+    .workspace-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      padding-inline: var(--panel-padding);
+      border-bottom: 1px solid var(--line);
+    }
+    .model-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-block: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .model-field select { min-width: 0; font-weight: 450; }
+
     .modes {
       display: flex;
       gap: 26px;
-      padding: 0 var(--panel-padding);
-      border-bottom: 1px solid var(--line);
     }
 
     .modes button {
@@ -153,7 +170,7 @@
       font-weight: 650;
     }
     .primary { border: 1px solid var(--accent); color: white; background: var(--accent); }
-    .primary:hover:not(:disabled) { background: #104a3a; }
+    .primary:hover:not(:disabled) { background: #363636; }
     .secondary { border: 1px solid var(--line); color: var(--accent); background: var(--surface); }
     .secondary:hover:not(:disabled) { background: var(--accent-soft); }
     .help, .error { margin-top: 7px; color: var(--muted); font-size: 14px; line-height: 1.5; }
@@ -185,7 +202,7 @@
       border-top: 1px solid #ffffff2b;
       margin: 0;
       list-style: none;
-      color: #e4f1eb;
+      color: #eeeeee;
       font-size: 13px;
     }
     .category-legend li, .category { display: inline-flex; align-items: center; gap: 7px; }
@@ -219,8 +236,8 @@
       border-radius: 9px;
       background: var(--surface-soft);
     }
-    .file-picker:hover { border-color: #9abdb0; }
-    .file-picker:focus-within { outline: 2px solid #24876d; outline-offset: 2px; }
+    .file-picker:hover { border-color: #949494; }
+    .file-picker:focus-within { outline: 2px solid #595959; outline-offset: 2px; }
     .file-picker input {
       position: absolute;
       inset: 0;
@@ -292,6 +309,12 @@
       .intro { gap: 12px; margin-bottom: 22px; }
       .app-mark { flex-basis: 40px; height: 40px; }
       .intro p { font-size: 14px; }
+      .workspace-controls {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .model-field { margin: 0 0 12px; max-width: 100%; }
       .single-grid { grid-template-columns: 1fr; }
       .prediction { min-height: 204px; }
       .upload-actions { grid-template-columns: 1fr; gap: 10px; }
@@ -314,12 +337,16 @@
     </header>
 
     <div class="workspace">
-      <nav class="modes" aria-label="Classification mode">
-        <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
-        <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
-      </nav>
-      <label for="model-select">Classification model</label>
-      <select id="model-select"><option value="">Server default</option></select>
+      <div class="workspace-controls">
+        <nav class="modes" aria-label="Classification mode">
+          <button type="button" data-mode="single" aria-controls="single" aria-pressed="true">Single review</button>
+          <button type="button" data-mode="batch" aria-controls="batch" aria-pressed="false">CSV batch</button>
+        </nav>
+        <div class="model-field">
+          <label for="model-select">Model</label>
+          <select id="model-select"><option value="">Server default</option></select>
+        </div>
+      </div>
 
       <section id="single" class="single-grid" aria-label="Single review">
         <form id="single-form" class="form-panel">
@@ -423,12 +450,24 @@
     const prevPage = document.getElementById("page-prev");
     const nextPage = document.getElementById("page-next");
     const modelSelect = document.getElementById("model-select");
-    fetch("/api/models").then(response => response.json()).then(({models, default: preferred}) => {
-      modelSelect.replaceChildren(...Object.entries(models).map(([id, name]) => new Option(name, id)));
-      modelSelect.value = preferred;
-    }).catch(() => { modelSelect.title = "Using the server default"; });
+    async function loadModels() {
+      try {
+        const response = await fetch("/api/models");
+        if (!response.ok) return;
+        const {models, default: preferred} = await response.json();
+        const selected = modelSelect.value;
+        modelSelect.replaceChildren(
+          ...Object.entries(models).map(([id, name]) => new Option(name, id))
+        );
+        modelSelect.value = Object.hasOwn(models, selected) ? selected : preferred;
+      } catch {
+        // The server default remains usable if discovery is unavailable.
+      }
+    }
+    loadModels();
     modelSelect.addEventListener("change", () => {
       resetPrediction();
+      showError(batchError, "");
       batchResults.hidden = true;
       batchRows = [];
     });
@@ -471,6 +510,7 @@
         throw new Error("The classifier could not return a result. Try again.");
       }
       if (!response.ok) {
+        if (response.status === 503) await loadModels();
         const message = typeof result.detail === "string" ? result.detail : "Check the input and try again.";
         throw new Error(message);
       }
@@ -569,7 +609,8 @@
       try {
         const form = new FormData();
         form.append("file", file);
-        batchRows = await requestPrediction("/api/predict-batch" + (modelSelect.value ? "?model=" + encodeURIComponent(modelSelect.value) : ""), {body: form});
+        const query = modelSelect.value ? "?" + new URLSearchParams({model: modelSelect.value}) : "";
+        batchRows = await requestPrediction("/api/predict-batch" + query, {body: form});
         batchFileName = file.name;
         filter.replaceChildren(new Option("All categories", ""));
         for (const [key, category] of Object.entries(categories)) {

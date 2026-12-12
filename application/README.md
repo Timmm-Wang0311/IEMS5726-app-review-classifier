@@ -1,23 +1,23 @@
 # Deploy the App Review Classifier
 
-The application runs a frozen MiniLM encoder and a fitted logistic regression head on CPU. A TF-IDF checkpoint can also be loaded for the demo. The model selector offers each installed checkpoint for both single and CSV predictions, including LSTM at `artifacts/lstm/model.pt`.
-
-Extract the model archive into the project root. The MiniLM bundle contains `artifacts/minilm/model.onnx`, `tokenizer.json`, and `classifier.joblib`. A submission ZIP includes its download link in `MODELS.md`.
+Extract the model archive into the project root. The archive contains MiniLM, TF-IDF and LSTM checkpoints. The submission ZIP provides its download link in `MODELS.md`.
 
 ## Run with Python 3.11
 
-From the project root, install the runtime dependencies and start the service.
+From the project root, install both runtime requirements files to enable all three models.
 
 ```bash
-python3 -m pip install -r application/requirements.txt
+python3 -m pip install -r application/requirements.txt -r application/requirements-lstm.txt
 python3 -m uvicorn application.app:app --host 127.0.0.1 --port 8000
 ```
 
-Set `REVIEW_CLASSIFIER_MODEL` to use a trained MiniLM directory or an individual TF-IDF checkpoint. The latter defaults to `artifacts/baseline/model.joblib` when the MiniLM directory is absent. [Open the local demo](http://127.0.0.1:8000/)
+[Open the local demo](http://127.0.0.1:8000/). The default is the MiniLM bundle at `artifacts/minilm` when it can be loaded. You can set `REVIEW_CLASSIFIER_MODEL` to a MiniLM directory or a TF-IDF checkpoint. The LSTM selector uses `REVIEW_CLASSIFIER_LSTM_MODEL` if set, then `artifacts/lstm/model.pt` if present, then the most recently modified checkpoint under `artifacts/lstm/run-*/model.pt`.
+
+The server loads the default model at startup and loads the other checkpoints on first use. If a comparison model fails to load, the server logs the error and removes that choice from the menu. Restart after restoring its checkpoint or dependencies.
 
 ## Run with Docker
 
-From the project root, build the image and mount the extracted artifacts directory for all three models.
+The image installs CPU inference dependencies and application code. Extract the model archive before starting the container, then mount its `artifacts` directory read-only.
 
 ```bash
 docker build -t iems5726-review-classifier application
@@ -27,8 +27,6 @@ docker run --rm -p 127.0.0.1:8000:8000 \
   iems5726-review-classifier
 ```
 
-For the baseline, mount `artifacts/baseline/model.joblib` as `/models/model.joblib` and use the image's default model setting.
+For MiniLM alone, mount `artifacts/minilm` at `/models` and set `REVIEW_CLASSIFIER_MODEL=/models`. For TF-IDF alone, mount `artifacts/baseline/model.joblib` at `/models/model.joblib` and use the image's default model setting.
 
-In **Single review**, paste an English review and click **Classify review**. In **CSV batch**, upload a UTF-8 CSV with a `review` column and click **Classify CSV**.
-
-Include `app` and `source_url` columns to show the app name as a link to the review source in the results table.
+Choose a model in the **Model** menu. In **Single review**, paste an English review and click **Classify review**. In **CSV batch**, upload a UTF-8 CSV with a `review` column and click **Classify CSV**. Include `app` and `source_url` columns to show clickable review sources.

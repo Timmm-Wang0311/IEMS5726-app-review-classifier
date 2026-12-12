@@ -1,5 +1,6 @@
 *
 !requirements.txt
+!requirements-lstm.txt
 !app.py
 !index.html
 !minilm.py
