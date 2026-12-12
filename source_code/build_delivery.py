@@ -25,6 +25,7 @@ SOURCE_FILES = (
     "requirements.txt",
     "source_code/build_delivery.py",
     "source_code/evaluate_models.py",
+    "source_code/plot_report_figures.py",
     "source_code/prepare_data.py",
     "source_code/train_baseline.py",
     "source_code/train_lstm.py",
@@ -39,6 +40,7 @@ SOURCE_FILES = (
     "application/lstm_classifier.py",
     "application/lstm_model.py",
     "application/requirements.txt",
+    "application/requirements-lstm.txt",
 )
 
 
@@ -70,7 +72,8 @@ def model_instructions(weights_url: str | None, archive_digest: str, has_minilm:
         "# Trained models\n\n"
         f"{download}\n\n"
         "Extract the weight archive into the project root. "
-        f"The default application model from this archive is `{default}`.\n\n"
+        f"The default application model from this archive is `{default}`. "
+        "The model menu is available in both review modes. Install the LSTM dependencies to enable PyTorch inference.\n\n"
         f"- TF-IDF with logistic regression at `{BASELINE_MEMBER}`.\n"
         f"- PyTorch LSTM at `{LSTM_MEMBER}`.\n"
         f"{minilm}\n"
